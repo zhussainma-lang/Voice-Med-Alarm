@@ -1,0 +1,6 @@
+{
+  "name": "Medicin Remander",
+  "description": "Elder-friendly medicine reminder with custom family voice alarms, multi-language alerts (Telugu, Tamil, Kannada, Hindi, English), prescription scanning, and daily BP/Sugar tracking with offline support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

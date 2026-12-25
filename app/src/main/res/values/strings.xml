@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Medicin Remander</string>
+    <string name="alarm_channel_name">Medicine Voice Alarms</string>
+    <string name="alarm_channel_description">Spoken family voice and multi-language reminders for scheduled medicines</string>
+    <string name="action_mark_taken">I Took It</string>
+    <string name="action_stop_alarm">Stop Alarm</string>
+    <string name="alarm_repeating_hint">Repeats until you press Stop or I Took It</string>
+    <string name="enable_full_screen_alarm">Allow Auto-Open Over Lock Screen</string>
+    <string name="enable_exact_alarm">Enable Exact Offline Alarm Timing</string>
+    <string name="allow_alarm_notifications">Allow Alarm Notifications</string>
+</resources>

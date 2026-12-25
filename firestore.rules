@@ -1,0 +1,410 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUidList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function caregiverLinkPath(patientUid) {
+      return /databases/$(database)/documents/caregiver_links/$(patientUid + "_" + request.auth.uid);
+    }
+
+    function isApprovedCaregiver(patientUid) {
+      return isSignedIn() &&
+             exists(caregiverLinkPath(patientUid)) &&
+             get(caregiverLinkPath(patientUid)).data.status == 'APPROVED';
+    }
+
+    function canCaregiverEdit(patientUid) {
+      return isApprovedCaregiver(patientUid) &&
+             get(caregiverLinkPath(patientUid)).data.canEditReminders == true;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.careCode is string && data.careCode.size() >= 6 && data.careCode.size() <= 16 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCareInvite(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 80 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCaregiverLink(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 80 &&
+             data.caregiverUid is string && data.caregiverUid.size() >= 1 && data.caregiverUid.size() <= 128 &&
+             data.caregiverName is string && data.caregiverName.size() >= 1 && data.caregiverName.size() <= 80 &&
+             data.relation is string && data.relation.size() >= 1 && data.relation.size() <= 40 &&
+             data.inviteCode is string && data.inviteCode.size() >= 6 && data.inviteCode.size() <= 16 &&
+             data.status in ['PENDING', 'APPROVED', 'REVOKED'] &&
+             data.canViewSchedule is bool &&
+             data.canViewDoseStatus is bool &&
+             data.canReceiveMissedAlerts is bool &&
+             data.canEditReminders is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedMedicine(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.localMedicineId is int && data.localMedicineId >= 0 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.dosage is string && data.dosage.size() >= 1 && data.dosage.size() <= 60 &&
+             data.mealTiming in ['BEFORE_FOOD', 'AFTER_FOOD', 'WITH_FOOD', 'ANYTIME'] &&
+             data.slotKeys is string && data.slotKeys.size() >= 1 && data.slotKeys.size() <= 80 &&
+             data.morningHour is int && data.morningHour >= 0 && data.morningHour <= 23 &&
+             data.morningMinute is int && data.morningMinute >= 0 && data.morningMinute <= 59 &&
+             data.afternoonHour is int && data.afternoonHour >= 0 && data.afternoonHour <= 23 &&
+             data.afternoonMinute is int && data.afternoonMinute >= 0 && data.afternoonMinute <= 59 &&
+             data.eveningHour is int && data.eveningHour >= 0 && data.eveningHour <= 23 &&
+             data.eveningMinute is int && data.eveningMinute >= 0 && data.eveningMinute <= 59 &&
+             data.bedtimeHour is int && data.bedtimeHour >= 0 && data.bedtimeHour <= 23 &&
+             data.bedtimeMinute is int && data.bedtimeMinute >= 0 && data.bedtimeMinute <= 59 &&
+             data.languageCode in ['en', 'te', 'ta', 'kn', 'hi'] &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.active is bool &&
+             isValidUidList(data.viewerUids, 10) &&
+             data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+             data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 80 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedDoseStatus(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 100 &&
+             data.slotKey in ['MORNING', 'AFTERNOON', 'EVENING', 'BEDTIME'] &&
+             data.status in ['TAKEN'] &&
+             isValidUidList(data.viewerUids, 10) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReminderRequest(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.caregiverUid is string && data.caregiverUid.size() >= 1 && data.caregiverUid.size() <= 128 &&
+             data.caregiverName is string && data.caregiverName.size() >= 1 && data.caregiverName.size() <= 80 &&
+             data.actionType in ['ADD', 'UPDATE'] &&
+             data.targetMedicineId is string && data.targetMedicineId.size() <= 128 &&
+             data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 100 &&
+             data.dosage is string && data.dosage.size() >= 1 && data.dosage.size() <= 60 &&
+             data.mealTiming in ['BEFORE_FOOD', 'AFTER_FOOD', 'WITH_FOOD', 'ANYTIME'] &&
+             data.slotKeys is string && data.slotKeys.size() >= 1 && data.slotKeys.size() <= 80 &&
+             data.notes is string && data.notes.size() <= 300 &&
+             data.status in ['PENDING', 'APPROVED', 'DECLINED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMissedAlert(data) {
+      return data.patientUid is string && data.patientUid.size() >= 1 && data.patientUid.size() <= 128 &&
+             data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 80 &&
+             data.medicineName is string && data.medicineName.size() >= 1 && data.medicineName.size() <= 100 &&
+             data.dosage is string && data.dosage.size() >= 1 && data.dosage.size() <= 60 &&
+             data.slotKey in ['MORNING', 'AFTERNOON', 'EVENING', 'BEDTIME'] &&
+             data.dateKey is string && data.dateKey.size() == 10 &&
+             data.scheduledTimeText is string && data.scheduledTimeText.size() >= 1 && data.scheduledTimeText.size() <= 20 &&
+             isValidUidList(data.alertRecipientUids, 10) &&
+             isValidUidList(data.acknowledgedByUids, 10) &&
+             data.status in ['OPEN', 'ACKNOWLEDGED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USER PROFILE ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'careCode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'careCode', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'careCode', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // --- 4. SHARED MEDICINES SUBCOLLECTION ---
+      match /shared_medicines/{medicineId} {
+        allow get, list: if isSignedIn() &&
+                           (request.auth.uid == userId || (request.auth.uid in resource.data.viewerUids));
+
+        allow create: if isSignedIn() &&
+                         isValidId(medicineId) &&
+                         isValidSharedMedicine(incoming()) &&
+                         incoming().patientUid == userId &&
+                         incoming().updatedByUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'patientUid', 'localMedicineId', 'name', 'dosage', 'mealTiming', 'slotKeys',
+                           'morningHour', 'morningMinute', 'afternoonHour', 'afternoonMinute',
+                           'eveningHour', 'eveningMinute', 'bedtimeHour', 'bedtimeMinute',
+                           'languageCode', 'notes', 'active', 'viewerUids', 'updatedByUid', 'updatedByName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'patientUid', 'localMedicineId', 'name', 'dosage', 'mealTiming', 'slotKeys',
+                           'morningHour', 'morningMinute', 'afternoonHour', 'afternoonMinute',
+                           'eveningHour', 'eveningMinute', 'bedtimeHour', 'bedtimeMinute',
+                           'languageCode', 'notes', 'active', 'viewerUids', 'updatedByUid', 'updatedByName',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         (request.auth.uid == userId || canCaregiverEdit(userId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(medicineId) &&
+                         isValidSharedMedicine(incoming()) &&
+                         incoming().patientUid == existing().patientUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedByUid == request.auth.uid &&
+                         (
+                           (request.auth.uid == userId &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'localMedicineId', 'name', 'dosage', 'mealTiming', 'slotKeys',
+                              'morningHour', 'morningMinute', 'afternoonHour', 'afternoonMinute',
+                              'eveningHour', 'eveningMinute', 'bedtimeHour', 'bedtimeMinute',
+                              'languageCode', 'notes', 'active', 'viewerUids',
+                              'updatedByUid', 'updatedByName', 'updatedAt'
+                            ])) ||
+                           (canCaregiverEdit(userId) &&
+                            incoming().viewerUids == existing().viewerUids &&
+                            incoming().localMedicineId == existing().localMedicineId &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name', 'dosage', 'mealTiming', 'slotKeys',
+                              'morningHour', 'morningMinute', 'afternoonHour', 'afternoonMinute',
+                              'eveningHour', 'eveningMinute', 'bedtimeHour', 'bedtimeMinute',
+                              'languageCode', 'notes', 'active',
+                              'updatedByUid', 'updatedByName', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(medicineId) && request.auth.uid == userId;
+      }
+
+      // --- 5. SHARED DOSE STATUS SUBCOLLECTION ---
+      match /shared_dose_status/{statusId} {
+        allow get, list: if isSignedIn() &&
+                           (request.auth.uid == userId || (request.auth.uid in resource.data.viewerUids));
+
+        allow create: if isSignedIn() &&
+                         isValidId(statusId) &&
+                         request.auth.uid == userId &&
+                         isValidSharedDoseStatus(incoming()) &&
+                         incoming().patientUid == userId &&
+                         incoming().keys().hasAll([
+                           'patientUid', 'dateKey', 'medicineName', 'slotKey', 'status',
+                           'viewerUids', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'patientUid', 'dateKey', 'medicineName', 'slotKey', 'status',
+                           'viewerUids', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isSignedIn() &&
+                         isValidId(statusId) &&
+                         request.auth.uid == userId &&
+                         isValidSharedDoseStatus(incoming()) &&
+                         incoming().patientUid == existing().patientUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['viewerUids', 'status', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(statusId) && request.auth.uid == userId;
+      }
+
+      // --- 6. REMINDER CHANGE REQUESTS SUBCOLLECTION ---
+      match /reminder_requests/{requestId} {
+        allow get, list: if isSignedIn() &&
+                           (request.auth.uid == userId || resource.data.caregiverUid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(requestId) &&
+                         isValidReminderRequest(incoming()) &&
+                         incoming().patientUid == userId &&
+                         incoming().caregiverUid == request.auth.uid &&
+                         incoming().status == 'PENDING' &&
+                         incoming().keys().hasAll([
+                           'patientUid', 'caregiverUid', 'caregiverName', 'actionType',
+                           'targetMedicineId', 'medicineName', 'dosage', 'mealTiming',
+                           'slotKeys', 'notes', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'patientUid', 'caregiverUid', 'caregiverName', 'actionType',
+                           'targetMedicineId', 'medicineName', 'dosage', 'mealTiming',
+                           'slotKeys', 'notes', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isApprovedCaregiver(userId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(requestId) &&
+                         request.auth.uid == userId &&
+                         existing().status == 'PENDING' &&
+                         isValidReminderRequest(incoming()) &&
+                         incoming().patientUid == existing().patientUid &&
+                         incoming().caregiverUid == existing().caregiverUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().status in ['APPROVED', 'DECLINED'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(requestId) &&
+                         (request.auth.uid == userId || existing().caregiverUid == request.auth.uid);
+      }
+
+      // --- 7. MISSED DOSE ALERTS SUBCOLLECTION ---
+      match /missed_alerts/{alertId} {
+        allow get, list: if isSignedIn() &&
+                           (request.auth.uid == userId || (request.auth.uid in resource.data.alertRecipientUids));
+
+        allow create: if isSignedIn() &&
+                         isValidId(alertId) &&
+                         request.auth.uid == userId &&
+                         isValidMissedAlert(incoming()) &&
+                         incoming().patientUid == userId &&
+                         incoming().keys().hasAll([
+                           'patientUid', 'patientName', 'medicineName', 'dosage', 'slotKey',
+                           'dateKey', 'scheduledTimeText', 'alertRecipientUids',
+                           'acknowledgedByUids', 'status', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'patientUid', 'patientName', 'medicineName', 'dosage', 'slotKey',
+                           'dateKey', 'scheduledTimeText', 'alertRecipientUids',
+                           'acknowledgedByUids', 'status', 'createdAt', 'updatedAt'
+                         ]);
+
+        allow update: if isSignedIn() &&
+                         isValidId(alertId) &&
+                         isValidMissedAlert(incoming()) &&
+                         incoming().patientUid == existing().patientUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           (request.auth.uid == userId &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'alertRecipientUids', 'acknowledgedByUids', 'updatedAt'])) ||
+                           ((request.auth.uid in existing().alertRecipientUids) &&
+                            existing().status == 'OPEN' &&
+                            incoming().status == 'ACKNOWLEDGED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acknowledgedByUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(alertId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 2. CARE INVITES ---
+    match /care_invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if isSignedIn() && resource.data.patientUid == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       isValidCareInvite(incoming()) &&
+                       incoming().patientUid == request.auth.uid &&
+                       incoming().keys().hasAll(['patientUid', 'patientName', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['patientUid', 'patientName', 'active', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       existing().patientUid == request.auth.uid &&
+                       isValidCareInvite(incoming()) &&
+                       incoming().patientUid == existing().patientUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['patientName', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().patientUid == request.auth.uid;
+    }
+
+    // --- 3. CAREGIVER LINKS & PRIVACY CONTROLS ---
+    match /caregiver_links/{linkId} {
+      allow get, list: if isSignedIn() &&
+                         (resource.data.patientUid == request.auth.uid || resource.data.caregiverUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       isValidCaregiverLink(incoming()) &&
+                       linkId == incoming().patientUid + "_" + incoming().caregiverUid &&
+                       incoming().keys().hasAll([
+                         'patientUid', 'patientName', 'caregiverUid', 'caregiverName', 'relation',
+                         'inviteCode', 'status', 'canViewSchedule', 'canViewDoseStatus',
+                         'canReceiveMissedAlerts', 'canEditReminders', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'patientUid', 'patientName', 'caregiverUid', 'caregiverName', 'relation',
+                         'inviteCode', 'status', 'canViewSchedule', 'canViewDoseStatus',
+                         'canReceiveMissedAlerts', 'canEditReminders', 'createdAt', 'updatedAt'
+                       ]) &&
+                       (
+                         (incoming().caregiverUid == request.auth.uid &&
+                          incoming().patientUid != request.auth.uid &&
+                          incoming().status == 'PENDING' &&
+                          incoming().canViewSchedule == false &&
+                          incoming().canViewDoseStatus == false &&
+                          incoming().canReceiveMissedAlerts == false &&
+                          incoming().canEditReminders == false &&
+                          exists(/databases/$(database)/documents/care_invites/$(incoming().inviteCode)) &&
+                          get(/databases/$(database)/documents/care_invites/$(incoming().inviteCode)).data.active == true &&
+                          get(/databases/$(database)/documents/care_invites/$(incoming().inviteCode)).data.patientUid == incoming().patientUid) ||
+                         (incoming().patientUid == request.auth.uid)
+                       );
+
+      allow update: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       existing().patientUid == request.auth.uid &&
+                       isValidCaregiverLink(incoming()) &&
+                       incoming().patientUid == existing().patientUid &&
+                       incoming().caregiverUid == existing().caregiverUid &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'status', 'canViewSchedule', 'canViewDoseStatus',
+                         'canReceiveMissedAlerts', 'canEditReminders', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(linkId) &&
+                       (existing().patientUid == request.auth.uid || existing().caregiverUid == request.auth.uid);
+    }
+  }
+}

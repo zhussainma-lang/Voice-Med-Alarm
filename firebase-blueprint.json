@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Primary user or caregiver profile metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "careCode": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "careCode", "createdAt", "updatedAt"]
+    },
+    "CareInvite": {
+      "title": "CareInvite",
+      "description": "Invite code created by a primary user for a designated family caregiver.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "patientName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientUid", "patientName", "active", "createdAt", "updatedAt"]
+    },
+    "CaregiverLink": {
+      "title": "CaregiverLink",
+      "description": "Authorized relationship and granular privacy controls between primary user and caregiver.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "patientName": { "type": "string" },
+        "caregiverUid": { "type": "string" },
+        "caregiverName": { "type": "string" },
+        "relation": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REVOKED"] },
+        "canViewSchedule": { "type": "boolean" },
+        "canViewDoseStatus": { "type": "boolean" },
+        "canReceiveMissedAlerts": { "type": "boolean" },
+        "canEditReminders": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "patientUid", "patientName", "caregiverUid", "caregiverName", "relation",
+        "inviteCode", "status", "canViewSchedule", "canViewDoseStatus",
+        "canReceiveMissedAlerts", "canEditReminders", "createdAt", "updatedAt"
+      ]
+    },
+    "SharedMedicine": {
+      "title": "SharedMedicine",
+      "description": "Synced medication schedule visible to approved caregivers with schedule consent.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "localMedicineId": { "type": "integer" },
+        "name": { "type": "string" },
+        "dosage": { "type": "string" },
+        "mealTiming": { "type": "string", "enum": ["BEFORE_FOOD", "AFTER_FOOD", "WITH_FOOD", "ANYTIME"] },
+        "slotKeys": { "type": "string" },
+        "morningHour": { "type": "integer" },
+        "morningMinute": { "type": "integer" },
+        "afternoonHour": { "type": "integer" },
+        "afternoonMinute": { "type": "integer" },
+        "eveningHour": { "type": "integer" },
+        "eveningMinute": { "type": "integer" },
+        "bedtimeHour": { "type": "integer" },
+        "bedtimeMinute": { "type": "integer" },
+        "languageCode": { "type": "string", "enum": ["en", "te", "ta", "kn", "hi"] },
+        "notes": { "type": "string" },
+        "active": { "type": "boolean" },
+        "viewerUids": { "type": "array" },
+        "updatedByUid": { "type": "string" },
+        "updatedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "patientUid", "localMedicineId", "name", "dosage", "mealTiming", "slotKeys",
+        "morningHour", "morningMinute", "afternoonHour", "afternoonMinute",
+        "eveningHour", "eveningMinute", "bedtimeHour", "bedtimeMinute",
+        "languageCode", "notes", "active", "viewerUids", "updatedByUid", "updatedByName",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SharedDoseStatus": {
+      "title": "SharedDoseStatus",
+      "description": "Daily taken status per dose slot, gated by canViewDoseStatus privacy control.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "medicineName": { "type": "string" },
+        "slotKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["TAKEN"] },
+        "viewerUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientUid", "dateKey", "medicineName", "slotKey", "status", "viewerUids", "createdAt", "updatedAt"]
+    },
+    "ReminderChangeRequest": {
+      "title": "ReminderChangeRequest",
+      "description": "Caregiver-proposed medicine addition or edit awaiting primary user consent.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "caregiverUid": { "type": "string" },
+        "caregiverName": { "type": "string" },
+        "actionType": { "type": "string", "enum": ["ADD", "UPDATE"] },
+        "targetMedicineId": { "type": "string" },
+        "medicineName": { "type": "string" },
+        "dosage": { "type": "string" },
+        "mealTiming": { "type": "string", "enum": ["BEFORE_FOOD", "AFTER_FOOD", "WITH_FOOD", "ANYTIME"] },
+        "slotKeys": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "patientUid", "caregiverUid", "caregiverName", "actionType", "targetMedicineId",
+        "medicineName", "dosage", "mealTiming", "slotKeys", "notes", "status",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "MissedDoseAlert": {
+      "title": "MissedDoseAlert",
+      "description": "Missed dose alert shared only with caregivers granted missed-dose notification consent.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string" },
+        "patientName": { "type": "string" },
+        "medicineName": { "type": "string" },
+        "dosage": { "type": "string" },
+        "slotKey": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "scheduledTimeText": { "type": "string" },
+        "alertRecipientUids": { "type": "array" },
+        "acknowledgedByUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["OPEN", "ACKNOWLEDGED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "patientUid", "patientName", "medicineName", "dosage", "slotKey", "dateKey",
+        "scheduledTimeText", "alertRecipientUids", "acknowledgedByUids", "status",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and care invite code."
+    },
+    "/care_invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/CareInvite" },
+      "description": "Active invite codes for linking family caregivers."
+    },
+    "/caregiver_links/{linkId}": {
+      "schema": { "$ref": "#/entities/CaregiverLink" },
+      "description": "Caregiver links and per-caregiver privacy permissions."
+    },
+    "/users/{patientUid}/shared_medicines/{medicineId}": {
+      "schema": { "$ref": "#/entities/SharedMedicine" },
+      "description": "Patient medication schedule shared with consented caregivers."
+    },
+    "/users/{patientUid}/shared_dose_status/{statusId}": {
+      "schema": { "$ref": "#/entities/SharedDoseStatus" },
+      "description": "Daily taken status shared with caregivers who have dose status permission."
+    },
+    "/users/{patientUid}/reminder_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/ReminderChangeRequest" },
+      "description": "Caregiver proposals requiring primary user consent."
+    },
+    "/users/{patientUid}/missed_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/MissedDoseAlert" },
+      "description": "Missed-dose alerts dispatched to consented caregivers."
+    }
+  }
+}
